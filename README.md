@@ -1,4 +1,4 @@
-# Giải hệ bài toán giá trị ban đầu (IVP) – Mục 7.6, Tính toán khoa học (Nhóm 13)
+# Giải hệ bài toán giá trị ban đầu (IVP)
 
 Code minh họa cho bài thuyết trình: RK4 dạng vector, Velocity Verlet và bảo toàn năng lượng,
 cùng các test case đời sống (dịch cúm, con lắc, đồng hồ quả lắc, quỹ đạo Trái Đất).
