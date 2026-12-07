@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phòng thí nghiệm IVP: RK4 và Velocity Verlet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6fa;--fg:#14213d;--mut:#5b6682;--line:#cfd6e4;--grid:#e3e8f1;--rk:#2456d8;--vv:#d62f4a;--ok:#1f8a5b;--ex:#14213d;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1524;--fg:#e8ecf7;--mut:#9aa6c4;--line:#2b3654;--grid:#1a2238;--rk:#6f95ff;--vv:#ff6b84;--ok:#4cc790;--ex:#e8ecf7}}
+:root[data-theme="dark"]{--bg:#0f1524;--fg:#e8ecf7;--mut:#9aa6c4;--line:#2b3654;--grid:#1a2238;--rk:#6f95ff;--vv:#ff6b84;--ok:#4cc790;--ex:#e8ecf7}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.55 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:clamp(1.5rem,4.5vw,2.2rem);line-height:1.2;margin:8px 0 6px}
+h2{font-size:1.25rem;margin:0 0 4px}
+p{margin:0 0 10px;max-width:70ch}
+.mut{color:var(--mut);font-size:.92rem}
+section{border-top:1px solid var(--line);padding-top:22px;margin-top:30px}
+canvas{width:100%;display:block;margin:8px 0}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:8px 0}
+.ctl label{display:flex;align-items:center;gap:8px;font-size:.92rem}
+input[type=range]{accent-color:var(--rk);width:150px}
+input#ts{width:100%}
+button,select{font:inherit;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer}
+button:hover{border-color:var(--fg)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.92rem;margin:4px 0}
+.key b{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+.rk{color:var(--rk)}.vv{color:var(--vv)}
+output{font-variant-numeric:tabular-nums}
+.big{font-size:1.05rem}
+</style>
+</head>
+<body>
+<main>
+<h1>RK4 bậc 4 thua Verlet bậc 2? Tự xem nhé</h1>
+<p>Cùng một con lắc không ma sát, thả ở π/4, cùng bước k. Bên trái là RK4, bên phải là Velocity Verlet. Kéo thanh thời gian đến gần 10 000 để thấy RK4 tắt dần.</p>
+
+<section id="pend" style="border-top:0;margin-top:8px;padding-top:0">
+<canvas id="pc"></canvas>
+<div class="key"><span class="rk"><b></b>RK4</span><span class="vv"><b></b>Velocity Verlet</span><span><b style="border-top-style:dashed"></b>biên độ đúng ±π/4</span></div>
+<div class="ctl">
+<button id="play">Tạm dừng</button>
+<label>Tốc độ <select id="spd"><option value="5">chậm</option><option value="40" selected>vừa</option><option value="300">nhanh</option><option value="1500">rất nhanh</option></select></label>
+<label>Bước k <input id="k" type="range" min="0.1" max="1" step="0.05" value="0.5"><output id="kv">0.50</output></label>
+<button id="end">Nhảy tới t = 10 000</button>
+</div>
+<label class="mut" style="display:block">Thời gian t = <output id="tv">0</output><input id="ts" type="range" min="0" max="10000" step="1" value="0" aria-label="Thời gian"></label>
+<h2 style="margin-top:18px">Năng lượng H(t)</h2>
+<p class="mut">Năng lượng đúng không đổi, bằng 1 − cos(π/4) ≈ 0.2929 (nét đứt). Đường dọc đánh dấu thời điểm t đang xem.</p>
+<canvas id="ec"></canvas>
+<h2>Góc lệch trong 40 đơn vị thời gian vừa qua</h2>
+<canvas id="tc"></canvas>
+<p class="big" id="stat"></p>
+</section>
+
+<section id="sir">
+<h2>Dịch bệnh SIR giải bằng RK4 dạng vector</h2>
+<p class="mut">Mặc định là ví dụ cúm ở trường nội trú 763 học sinh, 1 ca đầu. Tham số là giá trị xấp xỉ hay được trích dẫn, cần đối chiếu nguồn trước khi nói “khớp thực tế”.</p>
+<div class="ctl">
+<label>Tốc độ lây a ×10⁻³ <input id="sa" type="range" min="0.3" max="4" step="0.01" value="2.18"><output id="sav"></output></label>
+<label>Tốc độ hồi phục b <input id="sb" type="range" min="0.1" max="1" step="0.01" value="0.44"><output id="sbv"></output></label>
+<label>Ca ban đầu <input id="si" type="range" min="1" max="30" step="1" value="1"><output id="siv"></output></label>
+</div>
+<canvas id="sc"></canvas>
+<div class="key"><span style="color:var(--rk)"><b></b>S khỏe</span><span style="color:var(--vv)"><b></b>I bệnh</span><span style="color:var(--ok)"><b></b>R hồi phục</span></div>
+<p class="big" id="sirstat"></p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id),V=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const TH0=Math.PI/4,T=10000,H0=1-Math.cos(TH0);
+function cv(c,h){const r=devicePixelRatio||1,w=c.clientWidth;c.width=Math.round(w*r);c.height=Math.round(h*r);c.style.height=h+"px";const g=c.getContext("2d");g.setTransform(r,0,0,r,0,0);g.font='12px "Be Vietnam Pro",system-ui,sans-serif';return[g,w,h]}
+function line(g,col,pts,lw,dash){g.strokeStyle=col;g.lineWidth=lw||1.6;g.setLineDash(dash||[]);g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();g.setLineDash([])}
+function axes(g,w,h,L,B,x0,x1,y0,y1,xl,yl,nx,ny){g.strokeStyle=V("--grid");g.fillStyle=V("--mut");g.lineWidth=1;g.textAlign="right";
+for(let i=0;i<=ny;i++){const v=y0+(y1-y0)*i/ny,y=h-B-(h-B-8)*i/ny;g.beginPath();g.moveTo(L,y);g.lineTo(w-6,y);g.stroke();g.fillText(v.toFixed(yl),L-4,y+4)}
+g.textAlign="center";for(let i=0;i<=nx;i++){const v=x0+(x1-x0)*i/nx,x=L+(w-6-L)*i/nx;g.fillText(v.toFixed(xl),x,h-6)}}
+// ---- mô phỏng con lắc: RK4 và Velocity Verlet, alpha = 1
+let S=null,K=.5;
+function sim(k){K=k;const n=Math.round(T/k)+1,A=new Float32Array(n),B=new Float32Array(n),HA=new Float32Array(n),HB=new Float32Array(n);
+const En=(th,v)=>.5*v*v+1-Math.cos(th);let th=TH0,v=0;A[0]=th;HA[0]=En(th,v);
+for(let i=1;i<n;i++){const a1=v,b1=-Math.sin(th),a2=v+k*b1/2,b2=-Math.sin(th+k*a1/2),a3=v+k*b2/2,b3=-Math.sin(th+k*a2/2),a4=v+k*b3,b4=-Math.sin(th+k*a3);
+th+=k*(a1+2*a2+2*a3+a4)/6;v+=k*(b1+2*b2+2*b3+b4)/6;A[i]=th;HA[i]=En(th,v)}
+th=TH0;v=0;let F=-Math.sin(th);B[0]=th;HB[0]=En(th,v);
+for(let i=1;i<n;i++){const tn=th+k*v+k*k/2*F,Fn=-Math.sin(tn);v+=k/2*(F+Fn);th=tn;F=Fn;B[i]=th;HB[i]=En(th,v)}
+S={n,A,B,HA,HB}}
+let t=0,playing=!matchMedia("(prefers-reduced-motion:reduce)").matches,last=0;
+const amp=(X,i)=>{let m=0;for(let j=Math.max(0,i-Math.ceil(40/K));j<=i;j++)m=Math.max(m,Math.abs(X[j]));return m};
+function draw(){const i=Math.min(S.n-1,Math.round(t/K));
+// 1) hai con lắc
+let[g,w,h]=cv($("pc"),250);const L=Math.min(170,w*.22);
+[[w*.25,S.A,"RK4","--rk",S.HA],[w*.75,S.B,"Velocity Verlet","--vv",S.HB]].forEach(([x,X,nm,c,HH])=>{const y=34,th=X[i];
+g.strokeStyle=V("--grid");g.lineWidth=1;for(let q=-3;q<=3;q++){}g.setLineDash([5,4]);[-TH0,TH0].forEach(a=>{g.strokeStyle=V("--mut");g.beginPath();g.moveTo(x,y);g.lineTo(x+L*Math.sin(a),y+L*Math.cos(a));g.stroke()});g.setLineDash([]);
+g.strokeStyle=V("--line");g.beginPath();g.arc(x,y,L,Math.PI/2-1.25,Math.PI/2+1.25);g.stroke();
+const bx=x+L*Math.sin(th),by=y+L*Math.cos(th);g.strokeStyle=V(c);g.lineWidth=2.5;g.beginPath();g.moveTo(x,y);g.lineTo(bx,by);g.stroke();
+g.fillStyle=V(c);g.beginPath();g.arc(bx,by,11,0,7);g.fill();g.fillStyle=V("--fg");g.beginPath();g.arc(x,y,4,0,7);g.fill();
+g.fillStyle=V(c);g.textAlign="center";g.font='600 14px "Be Vietnam Pro",system-ui,sans-serif';g.fillText(nm,x,h-26);g.font='12px "Be Vietnam Pro",system-ui,sans-serif';g.fillStyle=V("--mut");g.fillText("biên độ "+amp(X,i).toFixed(3)+" rad · H = "+HH[i].toFixed(4),x,h-8)});
+// 2) năng lượng
+[g,w,h]=cv($("ec"),210);const Lm=44,Bm=24,top=8,pw=w-6-Lm,ph=h-Bm-top,ymax=.32,st=Math.max(1,Math.floor(S.n/1300));
+axes(g,w,h,Lm,Bm,0,T,0,ymax,0,2,5,4);
+const X=k=>Lm+pw*k*K/T,Y=v=>h-Bm-ph*v/ymax;
+g.strokeStyle=V("--ex");g.setLineDash([6,4]);g.lineWidth=1.3;g.beginPath();g.moveTo(Lm,Y(H0));g.lineTo(w-6,Y(H0));g.stroke();g.setLineDash([]);
+let p1=[],p2=[];for(let q=0;q<S.n;q+=st){p1.push([X(q),Y(S.HA[q])]);p2.push([X(q),Y(S.HB[q])])}
+line(g,V("--vv"),p2,1.2);line(g,V("--rk"),p1,2.4,[7,4]);
+g.strokeStyle=V("--fg");g.lineWidth=1;g.beginPath();g.moveTo(X(i),top);g.lineTo(X(i),h-Bm);g.stroke();
+// 3) góc lệch gần t
+[g,w,h]=cv($("tc"),170);const t1=i*K,t0=Math.max(0,t1-40),Lm2=44;axes(g,w,h,Lm2,24,t0,t0+40,-1,1,0,1,4,4);
+const X2=tt=>Lm2+(w-6-Lm2)*(tt-t0)/40,Y2=a=>8+(h-32)*(1-(a+1)/2),j0=Math.max(0,Math.floor(t0/K));
+[[S.A,"--rk",[7,4],2.4],[S.B,"--vv",[],1.6]].forEach(([Z,c,d,lw])=>{const pts=[];for(let q=j0;q<=i;q++)pts.push([X2(q*K),Y2(Z[q])]);if(pts.length>1)line(g,V(c),pts,lw,d)});
+$("tv").textContent=Math.round(t1).toLocaleString("vi-VN");if(playing)$("ts").value=t1;
+$("stat").innerHTML='Lúc t = '+Math.round(t1).toLocaleString("vi-VN")+': RK4 còn biên độ <b class="rk">'+amp(S.A,i).toFixed(3)+'</b> rad, Verlet giữ <b class="vv">'+amp(S.B,i).toFixed(3)+'</b> rad (đúng: '+TH0.toFixed(3)+').'}
+function frame(ts){const dt=Math.min(.1,(ts-last)/1000);last=ts;if(playing){t=Math.min(T,t+dt*+$("spd").value);if(t>=T){playing=false}$("play").textContent=playing?"Tạm dừng":"Chạy tiếp"}draw();requestAnimationFrame(frame)}
+$("play").onclick=()=>{if(t>=T)t=0;playing=!playing;$("play").textContent=playing?"Tạm dừng":"Chạy tiếp"};
+$("end").onclick=()=>{t=T;playing=false;$("ts").value=T;$("play").textContent="Chạy tiếp"};
+$("ts").oninput=e=>{t=+e.target.value;playing=false;$("play").textContent="Chạy tiếp"};
+$("k").oninput=e=>{$("kv").textContent=(+e.target.value).toFixed(2);sim(+e.target.value)};
+// ---- SIR bằng RK4 dạng vector
+function drawSIR(){const a=$("sa").value/1000,b=+$("sb").value,I0=+$("si").value,N=763,k=.05,D=40;$("sav").textContent=(+$("sa").value).toFixed(2);$("sbv").textContent=b.toFixed(2);$("siv").textContent=I0;
+const f=y=>[-a*y[0]*y[1],-b*y[1]+a*y[0]*y[1],b*y[1]],ad=(y,d,s)=>y.map((x,i)=>x+d[i]*s);let y=[N-I0,I0,0],pts=[[0,...y]],pk=I0,pd=0;
+for(let j=1;j<=D/k;j++){const k1=f(y),k2=f(ad(y,k1,k/2)),k3=f(ad(y,k2,k/2)),k4=f(ad(y,k3,k));y=y.map((x,i)=>x+k*(k1[i]+2*k2[i]+2*k3[i]+k4[i])/6);pts.push([j*k,...y]);if(y[1]>pk){pk=y[1];pd=j*k}}
+const[g,w,h]=cv($("sc"),260),Lm=44,Bm=24;axes(g,w,h,Lm,Bm,0,D,0,N,0,0,8,4);
+[[1,"--rk"],[2,"--vv"],[3,"--ok"]].forEach(([c,col])=>line(g,V(col),pts.map(p=>[Lm+(w-6-Lm)*p[0]/D,h-Bm-(h-Bm-8)*p[c]/N]),2.2));
+const R0=a*(N-I0)/b;$("sirstat").innerHTML='R0 = a·S0/b = <b>'+R0.toFixed(2)+'</b>: '+(R0>1?'dịch bùng phát':'dịch tự tắt')+'. Đỉnh dịch: <b>'+Math.round(pk)+'</b> người bệnh cùng lúc'+(pd>0?', vào ngày '+pd.toFixed(1):'')+'. Số người từng bị nhiễm: '+Math.round(N-y[0])+'/'+N+'.'}
+["sa","sb","si"].forEach(id=>$(id).oninput=drawSIR);
+addEventListener("resize",()=>{drawSIR()});
+sim(.5);drawSIR();$("play").textContent=playing?"Tạm dừng":"Chạy tiếp";requestAnimationFrame(frame);
+</script>
+</body>
+</html>
