@@ -14,18 +14,6 @@ python examples/04_quy_dao_trai_dat.py
 ```
 Hình được lưu vào `figures/`.
 
-## Cấu trúc
-| Đường dẫn | Nội dung | Slide |
-|---|---|---|
-| `ivp/integrators.py` | `rk4_step`, `integrate_rk4`, `velocity_verlet_step`, `integrate_verlet` | 4, 8 |
-| `ivp/models.py` | SIR, con lắc, Hamiltonian, lực hấp dẫn | 2, 3, 5, 10 |
-| `examples/01_*` | SIR, 3 tình huống | 2, 4 |
-| `examples/02_*` | Con lắc: RK4 so với Verlet, k = 0.5, t đến 10 000 | 5–12 |
-| `examples/03_*` | Đồng hồ quả lắc, sai số pha | 12 |
-| `examples/04_*` | Quỹ đạo Trái Đất, năng lượng | 9–11 |
-| `tests/` | Test tự động | tất cả |
-| `docs/ung_dung_doi_song.md` | Ứng dụng đời sống và câu hỏi dự kiến | kết luận |
-| `docs/huong_dan_github.md` | Đưa lên GitHub, dùng Claude | – |
 
 ## Kết quả chính (đã chạy thật)
 | Đại lượng | RK4 | Velocity Verlet |
